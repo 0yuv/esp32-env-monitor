@@ -1,0 +1,16 @@
+menu "Environment monitor"
+
+    config ENV_INTERVAL_S
+        int "Publish interval (seconds)"
+        range 60 86400
+        default 300
+        help
+            Deep-sleep wake interval. Clamped to 60..86400 by the firmware.
+
+    config ENV_MQTT_URI
+        string "MQTT broker URI"
+        default "mqtt://192.168.1.10:1883"
+        help
+            Broker the device publishes to, for example mqtt://host:1883.
+
+endmenu
