@@ -14,12 +14,13 @@ SRCS := main/payload.c main/duty.c main/firmware.c main/sensor_mock.c \
         host/stubs/host_shim.c
 HDRS := main/payload.h main/duty.h main/firmware.h main/sensor.h
 
-TEST := build/test_host
-SIM  := build/sim_cycle
+TEST  := build/test_host
+FAULT := build/test_faults
+SIM   := build/sim_cycle
 
-.PHONY: all test sim check clean
+.PHONY: all test faults sim check clean
 
-all: $(TEST) $(SIM)
+all: $(TEST) $(FAULT) $(SIM)
 
 $(TEST): tests/test_host.c $(SRCS) $(HDRS)
 	@mkdir -p build
@@ -32,10 +33,17 @@ $(SIM): tests/sim_cycle.c $(SRCS) $(HDRS)
 test: $(TEST)
 	./$(TEST)
 
+$(FAULT): tests/test_faults.c $(SRCS) $(HDRS)
+	@mkdir -p build
+	$(CC) $(CFLAGS) $(INCLUDES) -o $@ tests/test_faults.c $(SRCS) -lm
+
+faults: $(FAULT)
+	./$(FAULT)
+
 sim: $(SIM)
 	./$(SIM)
 
-check: test sim
+check: test faults sim
 
 clean:
 	rm -rf build esp32-sim-log.txt
