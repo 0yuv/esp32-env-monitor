@@ -84,6 +84,14 @@ When the board and a BME280 are on the desk, check in this order:
 3. Broker receives `env/reading` with a valid JSON payload each wake.
 4. Sleep current measured on a meter (the board regulator usually dominates).
 
+## Prior art and what is not new
+
+Testing firmware logic on the host behind a sensor interface is a standard
+embedded practice; deep-sleep duty cycling and MQTT publish-on-wake are standard
+IoT patterns. The contribution is a clean, fully host-testable implementation of
+those patterns with a duty-cycle simulation; it does not propose new hardware or
+firmware techniques.
+
 ## Limits
 
 - Deep-sleep current is set by the board regulator, so no battery-life figure is
