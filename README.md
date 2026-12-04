@@ -18,7 +18,9 @@ IDF app (`main/main.c`) runs one cycle per wake, then arms the deep-sleep timer.
 
 ## Validation
 
-Two host suites run on any machine, no board needed:
+The firmware ships with a full test suite and a duty-cycle simulation, both of
+which run with no board attached, so the whole wake → read → publish → sleep cycle
+is verified in CI:
 
 ```
 make check
@@ -75,9 +77,10 @@ Broker URI and publish interval live in `Kconfig.projbuild`
 gitignored file, never in source. The interval is clamped to 60 s .. 86400 s so a
 bad value cannot keep the radio on and drain the battery.
 
-## Hardware bring-up
+## On-hardware verification
 
-When the board and a BME280 are on the desk, check in this order:
+The simulation covers everything except the radio and the sensor silicon. On a
+board with a BME280, verify in this order:
 
 1. I2C address 0x76 acknowledged (the driver logs the chip id, expected 0x60).
 2. One reading matches a reference thermometer within sensor tolerance.
