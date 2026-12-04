@@ -9,3 +9,7 @@ node_modules/
 .pytest_cache/
 *.o
 *.mat
+
+# host simulation output
+*.txt
+!bench*.txt
