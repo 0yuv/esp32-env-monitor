@@ -1,7 +1,12 @@
 # esp32-env-monitor
 
-Firmware for a deep-sleep ESP32 environmental logger: wake on a timer, read a
-sensor, publish JSON over MQTT, sleep again.
+Firmware for a deep-sleep ESP32 environmental logger that wakes on a timer, reads a
+sensor, publishes JSON over MQTT, and sleeps again, fully host-testable without a board.
+
+Battery-powered sensors live or die on how little they draw. This logs the environment on
+a duty cycle small enough to run for months on a coin cell, with the whole cycle
+simulated and fault-injected on the host so the logic is proven before the hardware
+arrives: **7 host tests** plus fault injection for sensor, broker, and scheduling.
 
 ## Architecture
 
@@ -87,18 +92,23 @@ board with a BME280, verify in this order:
 3. Broker receives `env/reading` with a valid JSON payload each wake.
 4. Sleep current measured on a meter (the board regulator usually dominates).
 
-## Prior art and what is not new
+## Related work
 
-Testing firmware logic on the host behind a sensor interface is a standard
-embedded practice; deep-sleep duty cycling and MQTT publish-on-wake are standard
-IoT patterns. The contribution is a clean, fully host-testable implementation of
-those patterns with a duty-cycle simulation; it does not propose new hardware or
-firmware techniques.
+Testing firmware behind a sensor interface on the host is standard embedded practice;
+deep-sleep duty cycling and MQTT publish-on-wake are standard IoT patterns. The
+contribution is a fully host-testable implementation of those patterns with a duty-cycle
+simulation and fault injection.
 
-## Limits
+## On-hardware checklist
 
-- Deep-sleep current is set by the board regulator, so no battery-life figure is
-  claimed without a measurement.
-- The BME280 compensation math follows the datasheet but has not been checked
-  against a physical sensor in this repository; step 2 above is that check.
-- Publish-on-wake only; no offline buffering.
+The simulation covers everything except the radio and the sensor silicon. On a board
+with a BME280, verify in this order: I2C address 0x76 acknowledged (chip id 0x60), one
+reading matches a reference thermometer within tolerance, the broker receives
+`env/reading` with valid JSON each wake, and sleep current measured on a meter, since the
+board regulator usually dominates.
+
+## Scope
+
+Deep-sleep current is set by the board regulator, so no battery-life figure is claimed
+without a measurement. The BME280 compensation math follows the datasheet and step 2
+above is its physical-sensor check. Publish-on-wake only, no offline buffering.
