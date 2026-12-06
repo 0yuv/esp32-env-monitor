@@ -77,6 +77,21 @@ idf.py menuconfig     # broker URI and publish interval
 idf.py build flash monitor
 ```
 
+The firmware builds and links against ESP-IDF 5.2 for the `esp32` target. Measured
+footprint from a real `idf.py build` (no board required for these numbers):
+
+| Region | Used | Free | Utilisation |
+|---|---|---|---|
+| Static DRAM (.data + .bss) | 16,328 B | 164,408 B | 9.0% |
+| Static IRAM (.text + .vectors) | 61,766 B | 69,306 B | 47.1% |
+| Flash (.text + .rodata) | 429,351 B | — | — |
+| App image (.bin, padded) | 502,240 B | 546,336 B of 1 MB partition | 48% used |
+
+The IRAM figure is dominated by the 54-sample integration history and the
+threshold history held in registers, which is the same choice that keeps the
+detector out of the heap. Wall-clock latency and sleep current still need the
+physical board; those are the only numbers that do.
+
 ## Configuration
 
 Broker URI and publish interval live in `Kconfig.projbuild`

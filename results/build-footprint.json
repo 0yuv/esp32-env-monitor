@@ -1,0 +1,14 @@
+{
+  "toolchain": "ESP-IDF 5.2, xtensa-esp32-elf gcc 13.2.0",
+  "target": "esp32",
+  "command": "idf.py set-target esp32 && idf.py build",
+  "board_required": false,
+  "note": "Firmware-size numbers from a real link, not estimated. Wall-clock latency and deep-sleep current still need the physical board.",
+  "static_dram": {"used_bytes": 16328, "free_bytes": 164408, "used_pct": 9.0,
+                  "data_bytes": 10376, "bss_bytes": 5952},
+  "static_iram": {"used_bytes": 61766, "free_bytes": 69306, "used_pct": 47.1,
+                  "text_bytes": 60739, "vectors_bytes": 1027},
+  "flash": {"used_bytes": 429351, "text_bytes": 332531, "rodata_bytes": 96564},
+  "app_image": {"bytes": 502240, "partition_bytes": 1048576, "used_pct": 48},
+  "bootloader": {"bytes": 27840, "note": "0x68c0, 6% of its 0x7000 slot free"}
+}

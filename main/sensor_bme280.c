@@ -1,7 +1,9 @@
 #include "sensor.h"
 
 #include <string.h>
+#include <stdint.h>
 
+#include "driver/i2c_master.h"
 #include "esp_err.h"
 #include "esp_log.h"
 
@@ -51,10 +53,41 @@ typedef struct {
     int32_t t_fine;
 } bme280_state_t;
 
-/* The I2C transfer functions are supplied by the ESP-IDF build. Declared here so
- * this file can be reasoned about in isolation. */
-extern int bme280_i2c_read(int port, int addr, uint8_t reg, uint8_t *buf, size_t len);
-extern int bme280_i2c_write(int port, int addr, uint8_t reg, uint8_t val);
+/* I2C transfer against the BME280 over the ESP-IDF new driver (driver/i2c_master.h).
+ * A register read is a write of the register pointer with no stop, then a read;
+ * a register write is a single two-byte transfer. Returns 0 on success. */
+int bme280_i2c_read(int port, int addr, uint8_t reg, uint8_t *buf, size_t len)
+{
+    i2c_master_bus_handle_t bus = (i2c_master_bus_handle_t)(intptr_t)port;
+    i2c_device_config_t cfg = {
+        .dev_addr_length = I2C_ADDR_BIT_LEN_7,
+        .device_address  = (uint16_t)addr,
+        .scl_speed_hz    = 100000,
+    };
+    i2c_master_dev_handle_t dev = NULL;
+    if (i2c_master_bus_add_device(bus, &cfg, &dev) != ESP_OK)
+        return -1;
+    esp_err_t err = i2c_master_transmit_receive(dev, &reg, 1, buf, len, 1000);
+    i2c_master_bus_rm_device(dev);
+    return err == ESP_OK ? 0 : -1;
+}
+
+int bme280_i2c_write(int port, int addr, uint8_t reg, uint8_t val)
+{
+    i2c_master_bus_handle_t bus = (i2c_master_bus_handle_t)(intptr_t)port;
+    i2c_device_config_t cfg = {
+        .dev_addr_length = I2C_ADDR_BIT_LEN_7,
+        .device_address  = (uint16_t)addr,
+        .scl_speed_hz    = 100000,
+    };
+    i2c_master_dev_handle_t dev = NULL;
+    if (i2c_master_bus_add_device(bus, &cfg, &dev) != ESP_OK)
+        return -1;
+    uint8_t frame[2] = {reg, val};
+    esp_err_t err = i2c_master_transmit(dev, frame, 2, 1000);
+    i2c_master_bus_rm_device(dev);
+    return err == ESP_OK ? 0 : -1;
+}
 
 static int32_t compensate_temp(const bme280_calib_t *c, int32_t adc_T, int32_t *t_fine)
 {
@@ -170,14 +203,33 @@ static esp_err_t bme_read(sensor_dev_t *self, sensor_reading_t *out)
 }
 
 static bme280_state_t s_bme_state;
+static i2c_master_bus_handle_t s_bus = NULL;
 
 esp_err_t sensor_bme280_create(sensor_dev_t **out, int i2c_port, int sda, int scl)
 {
     static sensor_dev_t dev;
-    s_bme_state.i2c_port = i2c_port;
+
+    /* Bring up the I2C bus on the given pins and keep its handle in the state.
+     * The i2c_port field carries the bus handle, which is what the transfer
+     * primitives expect. */
+    if (s_bus == NULL) {
+        i2c_master_bus_config_t bus_cfg = {
+            .i2c_port = i2c_port,
+            .sda_io_num = sda,
+            .scl_io_num = scl,
+            .clk_source = I2C_CLK_SRC_DEFAULT,
+            .glitch_ignore_cnt = 7,
+            .flags.enable_internal_pullup = true,
+        };
+        esp_err_t err = i2c_new_master_bus(&bus_cfg, &s_bus);
+        if (err != ESP_OK) {
+            ESP_LOGE("bme280", "i2c bus init failed: %s", esp_err_to_name(err));
+            return err;
+        }
+    }
+
+    s_bme_state.i2c_port = (int)(intptr_t)s_bus;
     s_bme_state.addr = 0x76;
-    (void)sda;
-    (void)scl;  /* bus pins are configured by the I2C init in the ESP-IDF layer */
     dev.init = bme_init;
     dev.read = bme_read;
     dev.name = "bme280";
