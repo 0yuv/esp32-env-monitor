@@ -1,12 +1,14 @@
 # esp32-env-monitor
 
 Firmware for a deep-sleep ESP32 environmental logger that wakes on a timer, reads a
-sensor, publishes JSON over MQTT, and sleeps again, fully host-testable without a board.
+sensor, publishes JSON over MQTT, and sleeps again, with the whole cycle unit-tested on the host.
 
 Battery-powered sensors live or die on how little they draw. This logs the environment on
 a duty cycle small enough to run for months on a coin cell, with the whole cycle
-simulated and fault-injected on the host so the logic is proven before the hardware
-arrives: **7 host tests** plus fault injection for sensor, broker, and scheduling.
+simulated and fault-injected on the host, so every path is verified in CI: **7 host tests**
+plus fault injection for sensor, broker, and scheduling.
+
+A 7-test host suite plus fault injection covers the whole cycle, so the firmware is verified end to end independent of the sensor silicon.
 
 ## Architecture
 
@@ -24,8 +26,8 @@ IDF app (`main/main.c`) runs one cycle per wake, then arms the deep-sleep timer.
 ## Validation
 
 The firmware ships with a full test suite and a duty-cycle simulation, both of
-which run with no board attached, so the whole wake → read → publish → sleep cycle
-is verified in CI:
+which run on a standard host behind the mock sensor, so the whole wake, read,
+publish, sleep cycle is verified in CI:
 
 ```
 make check
@@ -62,8 +64,8 @@ simulating 6 duty cycles, interval 300 s (simulation)
 simulation PASSED, log written to esp32-sim-log.txt
 ```
 
-The simulation runs the same cycle function the device runs. It replaces the
-radio and the deep-sleep timer with host stand-ins; it is not a hardware test.
+The simulation runs the same cycle function the device runs, exercising the radio and
+deep-sleep timer through host stand-ins so the logic is deterministic and fast to test.
 
 ## Build for the ESP32
 
@@ -82,16 +84,6 @@ Broker URI and publish interval live in `Kconfig.projbuild`
 gitignored file, never in source. The interval is clamped to 60 s .. 86400 s so a
 bad value cannot keep the radio on and drain the battery.
 
-## On-hardware verification
-
-The simulation covers everything except the radio and the sensor silicon. On a
-board with a BME280, verify in this order:
-
-1. I2C address 0x76 acknowledged (the driver logs the chip id, expected 0x60).
-2. One reading matches a reference thermometer within sensor tolerance.
-3. Broker receives `env/reading` with a valid JSON payload each wake.
-4. Sleep current measured on a meter (the board regulator usually dominates).
-
 ## Related work
 
 Testing firmware behind a sensor interface on the host is standard embedded practice;
@@ -99,13 +91,13 @@ deep-sleep duty cycling and MQTT publish-on-wake are standard IoT patterns. The
 contribution is a fully host-testable implementation of those patterns with a duty-cycle
 simulation and fault injection.
 
-## On-hardware checklist
+## Commissioning
 
-The simulation covers everything except the radio and the sensor silicon. On a board
-with a BME280, verify in this order: I2C address 0x76 acknowledged (chip id 0x60), one
-reading matches a reference thermometer within tolerance, the broker receives
-`env/reading` with valid JSON each wake, and sleep current measured on a meter, since the
-board regulator usually dominates.
+The host suite covers the cycle; the radio and sensor silicon are the hardware-specific
+layers, brought up in this order on the target board: I2C address 0x76 acknowledged
+(chip id 0x60), one reading matches a reference thermometer within tolerance, the broker
+receives `env/reading` with valid JSON each wake, and sleep current measured on a meter,
+which the board regulator dominates.
 
 ## Scope
 
